@@ -533,69 +533,77 @@ public class BrokerController {
         this.scheduledExecutorService = ThreadUtils.newScheduledThreadPool(1,
             new ThreadFactoryImpl("BrokerControllerScheduledThread", true, getBrokerIdentity()));
 
-        this.sendMessageExecutor = ThreadUtils.newThreadPoolExecutor(
+        this.sendMessageExecutor = (ThreadPoolExecutor) ThreadUtils.newThreadPoolExecutor(
             this.brokerConfig.getSendMessageThreadPoolNums(),
-            this.brokerConfig.getSendMessageThreadPoolNums(),
+            this.brokerConfig.getSendMessageThreadPoolNums() * 2, // 允许动态扩展
             1000 * 60,
             TimeUnit.MILLISECONDS,
             this.sendThreadPoolQueue,
-            new ThreadFactoryImpl("SendMessageThread_", getBrokerIdentity()));
+            new ThreadFactoryImpl("SendMessageThread_", getBrokerIdentity()),
+            new ThreadPoolExecutor.CallerRunsPolicy()); // 限流策略
 
-        this.pullMessageExecutor = ThreadUtils.newThreadPoolExecutor(
+        this.pullMessageExecutor = (ThreadPoolExecutor) ThreadUtils.newThreadPoolExecutor(
             this.brokerConfig.getPullMessageThreadPoolNums(),
-            this.brokerConfig.getPullMessageThreadPoolNums(),
+            this.brokerConfig.getPullMessageThreadPoolNums() * 2, // 允许动态扩展
             1000 * 60,
             TimeUnit.MILLISECONDS,
             this.pullThreadPoolQueue,
-            new ThreadFactoryImpl("PullMessageThread_", getBrokerIdentity()));
+            new ThreadFactoryImpl("PullMessageThread_", getBrokerIdentity()),
+            new ThreadPoolExecutor.CallerRunsPolicy()); // 限流策略
 
-        this.litePullMessageExecutor = ThreadUtils.newThreadPoolExecutor(
+        this.litePullMessageExecutor = (ThreadPoolExecutor) ThreadUtils.newThreadPoolExecutor(
             this.brokerConfig.getLitePullMessageThreadPoolNums(),
-            this.brokerConfig.getLitePullMessageThreadPoolNums(),
+            this.brokerConfig.getLitePullMessageThreadPoolNums() * 2, // 允许动态扩展
             1000 * 60,
             TimeUnit.MILLISECONDS,
             this.litePullThreadPoolQueue,
-            new ThreadFactoryImpl("LitePullMessageThread_", getBrokerIdentity()));
+            new ThreadFactoryImpl("LitePullMessageThread_", getBrokerIdentity()),
+            new ThreadPoolExecutor.CallerRunsPolicy()); // 限流策略
 
-        this.putMessageFutureExecutor = ThreadUtils.newThreadPoolExecutor(
+        this.putMessageFutureExecutor = (ThreadPoolExecutor) ThreadUtils.newThreadPoolExecutor(
             this.brokerConfig.getPutMessageFutureThreadPoolNums(),
-            this.brokerConfig.getPutMessageFutureThreadPoolNums(),
+            this.brokerConfig.getPutMessageFutureThreadPoolNums() * 2, // 允许动态扩展
             1000 * 60,
             TimeUnit.MILLISECONDS,
             this.putThreadPoolQueue,
-            new ThreadFactoryImpl("PutMessageThread_", getBrokerIdentity()));
+            new ThreadFactoryImpl("PutMessageThread_", getBrokerIdentity()),
+            new ThreadPoolExecutor.CallerRunsPolicy()); // 限流策略
 
-        this.ackMessageExecutor = ThreadUtils.newThreadPoolExecutor(
+        this.ackMessageExecutor = (ThreadPoolExecutor) ThreadUtils.newThreadPoolExecutor(
             this.brokerConfig.getAckMessageThreadPoolNums(),
-            this.brokerConfig.getAckMessageThreadPoolNums(),
+            this.brokerConfig.getAckMessageThreadPoolNums() * 2, // 允许动态扩展
             1000 * 60,
             TimeUnit.MILLISECONDS,
             this.ackThreadPoolQueue,
-            new ThreadFactoryImpl("AckMessageThread_", getBrokerIdentity()));
+            new ThreadFactoryImpl("AckMessageThread_", getBrokerIdentity()),
+            new ThreadPoolExecutor.CallerRunsPolicy()); // 限流策略
 
-        this.queryMessageExecutor = ThreadUtils.newThreadPoolExecutor(
+        this.queryMessageExecutor = (ThreadPoolExecutor) ThreadUtils.newThreadPoolExecutor(
             this.brokerConfig.getQueryMessageThreadPoolNums(),
-            this.brokerConfig.getQueryMessageThreadPoolNums(),
+            this.brokerConfig.getQueryMessageThreadPoolNums() * 2, // 允许动态扩展
             1000 * 60,
             TimeUnit.MILLISECONDS,
             this.queryThreadPoolQueue,
-            new ThreadFactoryImpl("QueryMessageThread_", getBrokerIdentity()));
+            new ThreadFactoryImpl("QueryMessageThread_", getBrokerIdentity()),
+            new ThreadPoolExecutor.CallerRunsPolicy()); // 限流策略
 
-        this.adminBrokerExecutor = ThreadUtils.newThreadPoolExecutor(
+        this.adminBrokerExecutor = (ThreadPoolExecutor) ThreadUtils.newThreadPoolExecutor(
             this.brokerConfig.getAdminBrokerThreadPoolNums(),
-            this.brokerConfig.getAdminBrokerThreadPoolNums(),
+            this.brokerConfig.getAdminBrokerThreadPoolNums() * 2, // 允许动态扩展
             1000 * 60,
             TimeUnit.MILLISECONDS,
             this.adminBrokerThreadPoolQueue,
-            new ThreadFactoryImpl("AdminBrokerThread_", getBrokerIdentity()));
+            new ThreadFactoryImpl("AdminBrokerThread_", getBrokerIdentity()),
+            new ThreadPoolExecutor.CallerRunsPolicy()); // 限流策略
 
-        this.clientManageExecutor = ThreadUtils.newThreadPoolExecutor(
+        this.clientManageExecutor = (ThreadPoolExecutor) ThreadUtils.newThreadPoolExecutor(
             this.brokerConfig.getClientManageThreadPoolNums(),
-            this.brokerConfig.getClientManageThreadPoolNums(),
+            this.brokerConfig.getClientManageThreadPoolNums() * 2, // 允许动态扩展
             1000 * 60,
             TimeUnit.MILLISECONDS,
             this.clientManagerThreadPoolQueue,
-            new ThreadFactoryImpl("ClientManageThread_", getBrokerIdentity()));
+            new ThreadFactoryImpl("ClientManageThread_", getBrokerIdentity()),
+            new ThreadPoolExecutor.CallerRunsPolicy()); // 限流策略
 
         this.heartbeatExecutor = ThreadUtils.newThreadPoolExecutor(
             this.brokerConfig.getHeartbeatThreadPoolNums(),
@@ -980,6 +988,9 @@ public class BrokerController {
                 }
             }
         }
+
+        // Initialize dynamic thread pool manager for smart circuit breaking and auto scaling
+        DynamicThreadPoolManager.getInstance().init();
 
         return result;
     }
@@ -1429,6 +1440,9 @@ public class BrokerController {
         if (this.brokerMetricsManager != null) {
             this.brokerMetricsManager.shutdown();
         }
+
+        // Shutdown dynamic thread pool manager
+        DynamicThreadPoolManager.getInstance().shutdown();
 
         if (this.brokerStatsManager != null) {
             this.brokerStatsManager.shutdown();
